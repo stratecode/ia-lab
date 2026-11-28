@@ -56,7 +56,7 @@ Las tareas de copia guardan un backup remoto cuando sustituyen un fichero. Para 
 
 La configuración activa de Alertmanager pertenece a `lab_alerting` y se instala en `/etc/prometheus/alertmanager.yml`, que es la ruta por defecto del servicio. `observability` conserva el listener y el job de scrape, pero ya no escribe una segunda configuración en `/etc/alertmanager/alertmanager.yml`.
 
-El router del puerto 8080 tiene dos scrapes separados: `llama-cpp-main` con `model=main` y `llama-cpp-qwen-eval` con `model=qwen-eval`. Ambos usan el mismo fichero de credenciales y exportan la etiqueta `alias`; el rol reemplaza el fichero completo de Prometheus, quitando jobs obsoletos que apunten al router de evaluación del puerto 8185. `LlamaCppDown` comprueba solo `llama-cpp-main`; el alias opcional `qwen-eval` no dispara una alerta crítica si está descargado.
+Prometheus consulta `/metrics?model=main` en el router 8080 y `/metrics` en el servicio dedicado Qwen 8184. El job `llama-cpp-qwen-eval` conserva sus etiquetas y usa su propia credencial en `/var/snap/prometheus/current/qwen-api-key`. La alerta crítica `LlamaCppDown` vigila el job principal.
 
 Los textfiles de node_exporter se leen desde `/var/lib/prometheus/node-exporter` y `honor_labels` conserva los `instance` que escriben los exportadores locales. La clave se sincroniza a `/var/snap/prometheus/current/llama-api-key` con permisos `0640` y propiedad `root:root`; el script no imprime el valor. Admite `--api-key` y `--api-key-file` para usos controlados, y por defecto extrae `--api-key` del unit de llama.cpp.
 
@@ -97,4 +97,3 @@ Latido: `Watchdog` → un mensaje silencioso cada 24 h; si un día no llega, alg
 
 ## Pendiente de probar
 - `UPSLowBattery` y el apagado ordenado por batería baja no se han probado (requeriría agotar la batería).
-- Que `/metrics?model=qwen-eval` siga respondiendo 200 mientras el alias está descargado. La regla crítica de caída depende solo del job `main`, así que un scrape fallido del alias opcional no genera `LlamaCppDown`.

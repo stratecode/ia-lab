@@ -10,7 +10,7 @@
     gemma_model_sha256: 8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52
     lfm_model_path: /srv/ai-lab/llama.cpp/models/LFM2.5-1.2B-Instruct-Q4_0.gguf
     router_presets_path: /etc/llama.cpp/models.ini
-    router_presets_backup_path: /etc/llama.cpp/models.ini.pre-gemma-canary
+    router_presets_backup_path: /etc/llama.cpp/models.ini.pre-gemma-canary-main-bge
     required_memory_headroom_bytes: 6442450944
 
   tasks:
@@ -61,11 +61,11 @@
         src: "{{ router_presets_path }}"
       register: router_presets
 
-    - name: Require the known main, Qwen, and BGE model layout
+    - name: Require the known main and BGE model layout
       ansible.builtin.assert:
         that:
           - "'[main]' in (router_presets.content | b64decode)"
-          - "'[qwen-eval]' in (router_presets.content | b64decode)"
+          - "'[qwen-eval]' not in (router_presets.content | b64decode)"
           - "'[bge-m3]' in (router_presets.content | b64decode)"
           - "lfm_model_path in (router_presets.content | b64decode) or gemma_model_path in (router_presets.content | b64decode)"
         fail_msg: Router presets differ from the expected live layout; refusing to replace the principal model.
@@ -85,7 +85,7 @@
       ansible.builtin.assert:
         that:
           - "lfm_model_path in (existing_router_presets_backup.content | b64decode)"
-          - "'[qwen-eval]' in (existing_router_presets_backup.content | b64decode)"
+          - "'[qwen-eval]' not in (existing_router_presets_backup.content | b64decode)"
           - "'[bge-m3]' in (existing_router_presets_backup.content | b64decode)"
         fail_msg: Existing rollback snapshot is not the expected LFM router configuration.
       when: router_presets_backup.stat.exists
@@ -178,12 +178,11 @@
       delay: 5
       until: >-
         router_models.status == 200 and
-        ['main', 'qwen-eval', 'bge-m3'] | difference(router_models.json.data | map(attribute='id') | list) | length == 0 and
+        ['main', 'bge-m3'] | difference(router_models.json.data | map(attribute='id') | list) | length == 0 and
         (router_models.json.data | selectattr('id', 'equalto', 'main') | map(attribute='status.value') | first | default('')) == 'loaded'
 
     - name: Confirm the selected principal model path and unchanged evaluation models
       ansible.builtin.assert:
         that:
           - "(gemma_model_path if principal_model_state == 'gemma' else lfm_model_path) in (router_models.json.data | selectattr('id', 'equalto', 'main') | map(attribute='status.args') | first | join(' '))"
-          - "(router_models.json.data | selectattr('id', 'equalto', 'qwen-eval') | map(attribute='status.value') | first) == 'loaded'"
           - "(router_models.json.data | selectattr('id', 'equalto', 'bge-m3') | map(attribute='status.value') | first) == 'loaded'"

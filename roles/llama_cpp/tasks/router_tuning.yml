@@ -39,9 +39,43 @@
     - {key: no-kv-offload, value: 'true'}
   register: principal_preset
 
+- name: Remove the duplicate CPU Qwen preset
+  ansible.builtin.replace:
+    path: /etc/llama.cpp/models.ini
+    regexp: '(?ms)^\[qwen-eval\]\n.*?(?=^; BEGIN |^\[|\Z)'
+    replace: ''
+  register: duplicate_qwen
+
+- name: Limit the router to its two configured models
+  ansible.builtin.replace:
+    path: /etc/systemd/system/llama-cpp-main.service
+    regexp: '(--models-max\s+)\d+'
+    replace: '\g<1>2'
+  diff: false
+  no_log: true
+  register: router_limit
+
+- name: Create inference service drop-in directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.service.d"
+    state: directory
+    mode: "0755"
+  loop: [llama-cpp-main, llama-cpp-qwen-eval]
+
+- name: Require boost protection before inference starts
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item }}.service.d/05-boost.conf"
+    mode: "0644"
+    content: |
+      [Unit]
+      Requires=lab-disable-cpu-boost.service
+      After=lab-disable-cpu-boost.service
+  loop: [llama-cpp-main, llama-cpp-qwen-eval]
+  register: inference_order
+
 - name: Apply principal service changes
   ansible.builtin.systemd:
     name: llama-cpp-main
-    daemon_reload: "{{ principal_priority.changed }}"
+    daemon_reload: "{{ principal_priority.changed or router_limit.changed or inference_order.changed }}"
     state: restarted
-  when: principal_priority.changed or principal_preset.changed
+  when: principal_priority.changed or principal_preset.changed or duplicate_qwen.changed or router_limit.changed or inference_order.changed

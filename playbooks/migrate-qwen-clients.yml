@@ -1,0 +1,24 @@
+---
+- name: Configure clients of the dedicated Qwen service
+  hosts: lab
+  become: true
+  tasks:
+    - name: Set the configured Qwen credential in Secretary
+      ansible.builtin.lineinfile:
+        path: /etc/lab-secretary/secretary.env
+        regexp: '^LAB_SECRETARY_QWEN_MODEL_KEY='
+        line: 'LAB_SECRETARY_QWEN_MODEL_KEY={{ qwen_eval_api_key }}'
+      diff: false
+      no_log: true
+      notify: Restart Secretary
+
+    - name: Update the Prometheus Qwen target
+      ansible.builtin.import_role:
+        name: observability
+        tasks_from: prometheus_targets
+
+  handlers:
+    - name: Restart Secretary
+      ansible.builtin.systemd:
+        name: lab-secretary
+        state: restarted

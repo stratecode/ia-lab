@@ -30,8 +30,8 @@
         that:
           - "'--models-preset /etc/llama.cpp/models.ini' in (bge_router_unit.content | b64decode)"
           - "'[main]' in (bge_router_presets.content | b64decode)"
-          - "'[qwen-eval]' in (bge_router_presets.content | b64decode)"
-        fail_msg: The live router layout differs from the expected main and qwen-eval presets.
+          - "'[qwen-eval]' not in (bge_router_presets.content | b64decode)"
+        fail_msg: The live router layout differs from the expected main preset.
 
     - name: Download the pinned BGE-M3 GGUF and verify its SHA-256
       ansible.builtin.get_url:
@@ -64,11 +64,11 @@
           load-on-startup = true
       register: bge_preset
 
-    - name: Permit three loaded models in the router
+    - name: Permit two loaded models in the router
       ansible.builtin.replace:
         path: "{{ router_unit_path }}"
         regexp: '(--models-max\s+)\d+'
-        replace: '\g<1>3'
+        replace: '\g<1>2'
       register: bge_router_limit
       no_log: true
 
@@ -79,7 +79,7 @@
         daemon_reload: true
       when: bge_preset.changed or bge_router_limit.changed
 
-    - name: Wait for all three models to appear
+    - name: Wait for both models to appear
       ansible.builtin.uri:
         url: http://127.0.0.1:8080/v1/models
         return_content: true
@@ -89,7 +89,7 @@
       delay: 5
       until: >-
         bge_router_models.status == 200 and
-        ['main', 'qwen-eval', 'bge-m3'] | difference(bge_router_models.json.data | map(attribute='id') | list) | length == 0
+        ['main', 'bge-m3'] | difference(bge_router_models.json.data | map(attribute='id') | list) | length == 0
 
     - name: Verify BGE-M3 returns a 1024-dimensional embedding
       ansible.builtin.command:

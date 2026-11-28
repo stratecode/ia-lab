@@ -1,9 +1,9 @@
 # Principal model operation
 
-## Current llama.cpp router (October 22, 2026)
+## Current llama.cpp router (November 28, 2026)
 
 The running host uses one llama.cpp router on `127.0.0.1:8080`. Its `/models`
-listing contains three loaded presets: `main`, `qwen-eval`, and `bge-m3`.
+listing contains two loaded presets, `main` (Vulkan) and `bge-m3` (CPU). Qwen runs on Vulkan in a dedicated service on port 8184. All three models use four inference threads each. Both inference services require the boot-time CPU boost protection unit.
 `bge-m3` is an embeddings model: call `/v1/embeddings` with
 `"model": "bge-m3"`; it returns 1024-dimensional dense vectors and cannot
 answer chat requests. The Open WebUI chat selector continues to offer the two
