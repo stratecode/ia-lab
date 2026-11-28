@@ -37,6 +37,12 @@
       check_mode: false
 
   tasks:
+    - name: Disable boost early during boot
+      ansible.builtin.copy:
+        dest: /etc/tmpfiles.d/lab-cpu-boost-off.conf
+        content: "w {{ boost_control_path }} - - - - 0\n"
+        mode: "0644"
+
     - name: Install the boot-time boost setting
       ansible.builtin.copy:
         dest: /etc/systemd/system/lab-disable-cpu-boost.service

@@ -376,6 +376,16 @@
   when: llama_cpp_enabled
 
 # ─── Deploy Instances ────────────────────────────────────────────────────────
+- name: Detect the deployed multi-model router profile
+  ansible.builtin.stat:
+    path: /etc/llama.cpp/models.ini
+  register: llama_router_presets
+  when: llama_cpp_enabled
+
+- name: Tune the existing router profile
+  ansible.builtin.import_tasks: router_tuning.yml
+  when: llama_cpp_enabled and llama_router_presets.stat.exists
+
 - name: Install llama.cpp systemd service
   ansible.builtin.copy:
     dest: "/etc/systemd/system/{{ item.service_name }}.service"
@@ -429,7 +439,9 @@
     - Reload systemd for llama.cpp
     - Restart llama.cpp services
   no_log: true
-  when: llama_cpp_enabled
+  when:
+    - llama_cpp_enabled
+    - item.service_name != 'llama-cpp-main' or not llama_router_presets.stat.exists
 
 - name: Stop legacy llama.cpp service when present
   ansible.builtin.systemd:

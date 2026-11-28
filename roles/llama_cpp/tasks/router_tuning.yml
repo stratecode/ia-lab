@@ -1,0 +1,47 @@
+---
+- name: Set the lab swap preference
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "{{ lab_llm_swappiness }}"
+    sysctl_file: /etc/sysctl.d/91-lab-llm.conf
+    sysctl_set: true
+
+- name: Ensure the principal service drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/llama-cpp-main.service.d
+    state: directory
+    mode: "0755"
+
+- name: Set the principal service priority
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/llama-cpp-main.service.d/10-lab-priority.conf
+    mode: "0644"
+    content: |
+      [Service]
+      CPUWeight={{ lab_llm_cpu_weight }}
+      IOWeight={{ lab_llm_io_weight }}
+      OOMScoreAdjust={{ lab_llm_oom_score_adjust }}
+  register: principal_priority
+
+- name: Configure only the principal router preset
+  community.general.ini_file:
+    path: /etc/llama.cpp/models.ini
+    section: main
+    option: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: "{{ 'absent' if item.key in ['device', 'no-kv-offload'] and lab_llm_vulkan_enabled | bool else 'present' }}"
+    create: false
+  loop:
+    - {key: threads, value: "{{ 4 if lab_llm_vulkan_enabled | bool else 8 }}"}
+    - {key: threads-batch, value: "{{ 4 if lab_llm_vulkan_enabled | bool else 8 }}"}
+    - {key: n-gpu-layers, value: "{{ 99 if lab_llm_vulkan_enabled | bool else 0 }}"}
+    - {key: device, value: none}
+    - {key: no-kv-offload, value: 'true'}
+  register: principal_preset
+
+- name: Apply principal service changes
+  ansible.builtin.systemd:
+    name: llama-cpp-main
+    daemon_reload: "{{ principal_priority.changed }}"
+    state: restarted
+  when: principal_priority.changed or principal_preset.changed

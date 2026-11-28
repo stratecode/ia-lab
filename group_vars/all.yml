@@ -144,6 +144,12 @@ llama_cpp_instances:
     recommended_context: 16384
     safe_max_context: 32768
     embedding_mode: false
+lab_llm_vulkan_enabled: true
+lab_qwen_vulkan_enabled: true
+lab_llm_swappiness: 10
+lab_llm_cpu_weight: 200
+lab_llm_io_weight: 200
+lab_llm_oom_score_adjust: -300
 qwen_eval_port: 8184
 qwen_eval_api_key: "{{ lookup('env', 'LAB_LLAMA_QWEN_EVAL_API_KEY') }}"
 llama_cpp_services_managed_elsewhere:

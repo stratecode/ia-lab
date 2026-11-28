@@ -1,0 +1,8 @@
+---
+- name: Tune the deployed principal router
+  hosts: lab
+  become: true
+  tasks:
+    - ansible.builtin.import_role:
+        name: llama_cpp
+        tasks_from: router_tuning

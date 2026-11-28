@@ -36,13 +36,14 @@
     - "'power-profiles-daemon.service' in ansible_facts.services"
 
 - name: Deploy cpu-tuning systemd service
+  tags: [cpu_tuning_unit]
   ansible.builtin.copy:
     dest: /etc/systemd/system/cpu-tuning.service
     mode: "0644"
     content: |
       [Unit]
       Description=CPU tuning for homelab
-      After=multi-user.target
+      After=cpufrequtils.service
 
       [Service]
       Type=oneshot

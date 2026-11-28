@@ -81,7 +81,7 @@
           User=llama-cpp
           Group=llama-cpp
           WorkingDirectory=/opt/llama.cpp
-          ExecStart=/opt/llama.cpp/build/bin/llama-server --host 127.0.0.1 --port {{ qwen_eval_port }} --alias qwen-eval --model {{ qwen_eval_model_path }} --ctx-size 8192 --threads 6 --threads-batch 6 --parallel 1 --n-gpu-layers 0 --device none --no-kv-offload --cache-ram 0 --chat-template-kwargs {\"enable_thinking\":false} --api-key {{ qwen_eval_api_key }} --metrics --temp 0.7 --top-p 0.9 --repeat-penalty 1.1 --jinja
+          ExecStart=/opt/llama.cpp/build/bin/llama-server --host 127.0.0.1 --port {{ qwen_eval_port }} --alias qwen-eval --model {{ qwen_eval_model_path }} --ctx-size 8192 --threads {{ 4 if lab_qwen_vulkan_enabled | bool else 6 }} --threads-batch {{ 4 if lab_qwen_vulkan_enabled | bool else 6 }} --parallel 1 --n-gpu-layers {{ '99' if lab_qwen_vulkan_enabled | bool else '0 --device none --no-kv-offload' }} --cache-ram 0 --chat-template-kwargs {\"enable_thinking\":false} --api-key {{ qwen_eval_api_key }} --metrics --temp 0.7 --top-p 0.9 --repeat-penalty 1.1 --jinja
           Restart=on-failure
           RestartSec=5
           CPUQuota=600%
@@ -94,6 +94,8 @@
 
           [Install]
           WantedBy=multi-user.target
+      no_log: true
+      diff: false
       register: qwen_eval_unit
 
     - name: Reload systemd after unit changes
